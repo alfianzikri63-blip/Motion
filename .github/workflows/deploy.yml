@@ -1,0 +1,50 @@
+name: Deploy KreasiFlow PWA
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Prepare PWA
+        run: |
+          mkdir -p dist
+          if [ -f KreasiFlow_Motion_Studio/index.html ]; then
+            cp -a KreasiFlow_Motion_Studio/. dist/
+          else
+            cp -a index.html *.css *.js *.webmanifest *.png assets dist/
+          fi
+          touch dist/.nojekyll
+          test -f dist/index.html
+
+      - name: Upload PWA
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+      - name: Deploy PWA
+        id: deployment
+        uses: actions/deploy-pages@v4
