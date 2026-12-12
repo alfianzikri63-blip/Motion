@@ -1,8 +1,8 @@
-name: Deploy KreasiFlow PWA
+name: Deploy KreasiFlow Motion Studio
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -29,16 +29,19 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Prepare PWA
+      - name: Extract PWA ZIP
         run: |
           mkdir -p dist
-          if [ -f KreasiFlow_Motion_Studio/index.html ]; then
-            cp -a KreasiFlow_Motion_Studio/. dist/
-          else
-            cp -a index.html *.css *.js *.webmanifest *.png assets dist/
-          fi
+          unzip -q KreasiFlow_Motion_Studio_GitHub_Ready.zip -d dist
+          rm -rf dist/.github
           touch dist/.nojekyll
-          test -f dist/index.html
+          test -s dist/index.html
+
+      - name: Validate JavaScript
+        run: |
+          node --check dist/app.js
+          node --check dist/assets.js
+          node --check dist/sw.js
 
       - name: Upload PWA
         uses: actions/upload-pages-artifact@v4
