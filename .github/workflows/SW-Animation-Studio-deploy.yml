@@ -1,27 +1,66 @@
-name: Deploy SW Animation Studio
+name: Auto Deploy SW ZIP
+
 on:
   push:
     branches: [main]
+    paths:
+      - 'SW-Animation-Studio-*.zip'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
+
 permissions:
   contents: read
   pages: write
   id-token: write
+
 concurrency:
-  group: pages
+  group: github-pages
   cancel-in-progress: true
+
 jobs:
   deploy:
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract latest PWA ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP=$(find . -maxdepth 1 -type f -name 'SW-Animation-Studio-*.zip' | sort -V | tail -n 1)
+          if [[ -z "$ZIP" ]]; then
+            echo 'No SW-Animation-Studio-*.zip found in repository root.' >&2
+            exit 1
+          fi
+          echo "Deploying $ZIP"
+          mkdir -p "$RUNNER_TEMP/sw-extracted" "$RUNNER_TEMP/sw-pages"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/sw-extracted"
+          ROOT="$RUNNER_TEMP/sw-extracted"
+          if [[ ! -f "$ROOT/index.html" ]]; then
+            INDEX=$(find "$ROOT" -mindepth 2 -maxdepth 3 -type f -name index.html -print -quit)
+            if [[ -z "$INDEX" ]]; then
+              echo 'index.html not found in ZIP.' >&2
+              exit 1
+            fi
+            ROOT=$(dirname "$INDEX")
+          fi
+          cp -a "$ROOT/." "$RUNNER_TEMP/sw-pages/"
+          rm -rf "$RUNNER_TEMP/sw-pages/.github" "$RUNNER_TEMP/sw-pages/.git"
+          touch "$RUNNER_TEMP/sw-pages/.nojekyll"
+          test -f "$RUNNER_TEMP/sw-pages/index.html"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload PWA artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-      - name: Deploy
+          path: ${{ runner.temp }}/sw-pages
+
+      - name: Deploy PWA
         id: deployment
         uses: actions/deploy-pages@v4
